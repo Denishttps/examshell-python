@@ -1,41 +1,49 @@
 import ast
-import json
-
 import random
-from .models import Task
-
-from pydantic import TypeAdapter
-
+import time
 from pathlib import Path
-import importlib.util
 
 from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
-
 from rich.table import Table
-from importlib import resources
 
+from .grader import grade
+from .models import Task
+from .storage import (
+    SESSION_FILE,
+    get_available_ranks,
+    get_tasks,
+    load_session,
+    new_session_dir,
+    save_session,
+)
+
+__all__ = [
+    "TaskManager",
+    "find_forbidden_usages",
+    "get_available_ranks",
+    "get_tasks",
+    "solution_template",
+]
 
 console = Console()
+SESSION_VERSION = 1
 
-
-def get_available_ranks() -> list[int]:
-    ranks = []
-    for data_file in resources.files("examshell.data").iterdir():
-        name = data_file.name
-        if name.startswith("rank") and name.endswith(".json"):
-            rank = name[4:-5]
-            if rank.isdigit():
-                ranks.append(int(rank))
-    return sorted(ranks)
-
-
-def get_tasks(file: str) -> list[Task]:
-    adapter = TypeAdapter(list[Task])
-    data_file = resources.files("examshell.data").joinpath(file)
-    with data_file.open("r", encoding="utf-8") as f:
-        return adapter.validate_python(json.load(f))
+# Ways to reach a function by a computed name; refused when a task has a
+# forbidden list, since they would make the list trivial to bypass.
+DYNAMIC_ACCESS = {
+    "eval",
+    "exec",
+    "compile",
+    "__import__",
+    "builtins.eval",
+    "builtins.exec",
+    "builtins.compile",
+    "builtins.__import__",
+    "importlib.import_module",
+    "importlib.__import__",
+}
 
 
 def find_forbidden_usages(
@@ -77,57 +85,185 @@ def find_forbidden_usages(
                 return original
         return None
 
+    # "heapq.merge()" -> module "heapq" (for star imports), word "merge"
+    forbidden_modules: dict[str, str] = {}
+    forbidden_words: dict[str, str] = {}
+    for original, target in normalized:
+        parts = target.lstrip(".").split(".")
+        forbidden_words.setdefault(parts[-1], original)
+        if not target.startswith(".") and len(parts) > 1:
+            forbidden_modules.setdefault(".".join(parts[:-1]), original)
+
     usages = []
     seen = set()
+
+    def add(match: str, line: int) -> None:
+        if (match, line) not in seen:
+            usages.append((match, line))
+            seen.add((match, line))
+
     for node in ast.walk(tree):
         if isinstance(node, (ast.Name, ast.Attribute)):
             name = qualified_name(node)
             match = forbidden_name(name) if name else None
-            if match and (match, node.lineno) not in seen:
-                usages.append((match, node.lineno))
-                seen.add((match, node.lineno))
+            if match:
+                add(match, node.lineno)
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            # `from heapq import merge` is a forbidden usage on its own line.
+            module = node.module if isinstance(node, ast.ImportFrom) else None
+            for alias in node.names:
+                if alias.name == "*" and module in forbidden_modules:
+                    add(forbidden_modules[module], node.lineno)
+                    continue
+                name = f"{module}.{alias.name}" if module else alias.name
+                match = forbidden_name(name)
+                if match:
+                    add(match, node.lineno)
+        elif isinstance(node, ast.Call):
+            # eval("sor" + "ted"), __import__("heapq"), importlib.import_module
+            name = qualified_name(node.func)
+            if name in DYNAMIC_ACCESS:
+                add(f"{name}() (not allowed with forbidden functions)", node.lineno)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            # getattr(heapq, "merge"), getattr(d, "rotate")
+            if node.value in forbidden_words:
+                add(forbidden_words[node.value], node.lineno)
+    usages.sort(key=lambda usage: usage[1])
     return usages
 
 
+def solution_template(task: Task) -> str:
+    """Starter file: the required signature with an empty body."""
+    lines = []
+    if "Any" in task.signature:
+        lines += ["from typing import Any", "", ""]
+    signature = task.signature.strip()
+    if not signature.endswith(":"):
+        signature += ":"
+    lines += [signature, "    pass", ""]
+
+    defined = signature.split("(", 1)[0].removeprefix("def ").strip()
+    others = [name for name in task.required_functions if name != defined]
+    for name in others:
+        lines += ["", f"def {name}():  # TODO: complete the signature", "    pass", ""]
+    return "\n".join(lines)
+
+
 class TaskManager:
-    def __init__(self, real_mode: bool = True, rank: int = 3):
-        self.data = sorted(get_tasks(f"rank{rank}.json"), key=lambda a: a.level)
+    def __init__(
+        self,
+        real_mode: bool = True,
+        rank: int = 3,
+        path: Path | None = None,
+    ):
+        self.rank = rank
+        self.data = sorted(get_tasks(rank), key=lambda task: (task.level, task.id))
         self.real_mode = real_mode
         self.points = 0
-        self.current_level = 1
+        self.current_level = min((task.level for task in self.data), default=1)
         self.current_task: int | None = None
-        self.path = self._create_folder()
+        self.completed: set[int] = set()
+        self.finished = False
+        self.passed = False
+        self.created = time.time()
+        self.path = path if path is not None else new_session_dir()
+        (self.path / "subjects").mkdir(parents=True, exist_ok=True)
+        (self.path / "rendu").mkdir(parents=True, exist_ok=True)
 
-    def _create_folder(
-        self, path_str: str = "exam42", fallback: int = 1
-    ) -> Path:
-        path = Path(f"./{path_str}")
-        if path.exists():
-            return self._create_folder(
-                "exam42" + "-" + str(fallback), fallback=fallback + 1
+    # ------------------------------------------------------------ sessions
+
+    @property
+    def mode(self) -> str:
+        return "real" if self.real_mode else "practice"
+
+    def to_state(self) -> dict:
+        return {
+            "version": SESSION_VERSION,
+            "mode": self.mode,
+            "rank": self.rank,
+            "points": self.points,
+            "current_level": self.current_level,
+            "current_task": self.current_task,
+            "completed": sorted(self.completed),
+            "finished": self.finished,
+            "passed": self.passed,
+            "created": self.created,
+            "updated": time.time(),
+        }
+
+    def save(self) -> bool:
+        """Save progress; a disk problem is reported, never fatal."""
+        try:
+            save_session(self.path, self.to_state())
+            return True
+        except OSError as exc:
+            console.print(
+                f"[red]Could not save the session:[/red] {escape(str(exc))}"
             )
-        path.mkdir(parents=True)
-        (path / "subjects").mkdir(parents=True)
-        (path / "rendu").mkdir(parents=True)
-        return path
+            return False
 
-    def get_next_task(self) -> Task:
+    def has_saved_state(self) -> bool:
+        return (self.path / SESSION_FILE).is_file()
+
+    def discard_if_unused(self) -> None:
+        """Remove the session folder if nothing was ever written to it."""
+        if self.has_saved_state():
+            return
+        for folder in (self.path / "subjects", self.path / "rendu", self.path):
+            try:
+                folder.rmdir()  # only succeeds when empty
+            except OSError:
+                return
+
+    @classmethod
+    def resume(cls, path: Path) -> "TaskManager":
+        state = load_session(path)
+        if state is None:
+            raise ValueError(f"No saved session in {path}")
+        manager = cls(
+            real_mode=state["mode"] == "real", rank=state["rank"], path=path
+        )
+        manager.points = state["points"]
+        levels = manager.levels
+        level = state["current_level"]
+        if level not in levels:
+            later = [known for known in levels if known >= level]
+            level = later[0] if later else (levels[-1] if levels else 1)
+        manager.current_level = level
+        manager.completed = {
+            task_id
+            for task_id in state.get("completed", [])
+            if manager.get_task_by_id(task_id) is not None
+        }
+        manager.created = state["created"] or manager.created
+        manager.finished = False
+        manager.passed = state["passed"]
+        task = manager.get_task_by_id(state["current_task"])
+        if task is not None and (
+            not manager.real_mode or task.level == manager.current_level
+        ):
+            manager.current_task = task.id
+        return manager
+
+    # --------------------------------------------------------------- tasks
+
+    def get_next_task(self) -> Task | None:
         if self.real_mode:
             return self._get_task_by_real_mode()
-        else:
-            return self._get_next_task()
+        return self._get_next_task()
 
     def get_data_by_level(self, level) -> list[Task]:
-        data = []
-        for d in self.data:
-            if d.level == level:
-                data.append(d)
-        return data
+        return [task for task in self.data if task.level == level]
 
     def get_task_by_id(self, id) -> Task | None:
-        for t in self.data:
-            if t.id == id:
-                return t
+        for task in self.data:
+            if task.id == id:
+                return task
+        return None
+
+    @property
+    def task(self) -> Task | None:
+        return self.get_task_by_id(self.current_task)
 
     def set_current_task(self, task: Task) -> None:
         self.current_task = task.id
@@ -140,120 +276,144 @@ class TaskManager:
         self.current_task = task.id
         return task
 
-    def _get_next_task(self) -> Task:
-        if not self.current_task:
+    def _get_next_task(self) -> Task | None:
+        if not self.data:
+            return None
+        task = self.task
+        if task is None:
             self.current_task = self.data[0].id
             return self.data[0]
 
-        task = self.get_task_by_id(self.current_task)
         next_task_index = self.data.index(task) + 1
-
         if next_task_index < len(self.data):
             next_task = self.data[next_task_index]
             self.current_task = next_task.id
             return next_task
-
         return None
 
     @property
+    def levels(self) -> list[int]:
+        return sorted({task.level for task in self.data})
+
+    @property
     def level_count(self) -> int:
-        return len({task.level for task in self.data})
+        return len(self.levels)
 
     def complete_current_level(self) -> None:
         completed_levels = sum(
-            level <= self.current_level
-            for level in {task.level for task in self.data}
+            level <= self.current_level for level in self.levels
         )
-        self.points = 100 * completed_levels // self.level_count
-        self.current_level += 1
+        self.points = 100 * completed_levels // max(self.level_count, 1)
+        if self.current_task is not None:
+            self.completed.add(self.current_task)
+        later = [level for level in self.levels if level > self.current_level]
+        # Levels may have gaps (1, 2, 4): move to the next real one.
+        self.current_level = later[0] if later else self.current_level + 1
 
-    def create_task_files(self):
-        task = self.get_task_by_id(self.current_task)
-        if not task:
-            raise FileExistsError()
+    # --------------------------------------------------------------- files
+
+    def subject_path(self, task: Task) -> Path:
+        return self.path / "subjects" / task.name / f"{task.name}.en.txt"
+
+    def solution_path(self, task: Task) -> Path:
+        return self.path / "rendu" / task.name / task.file
+
+    def create_task_files(self, save: bool = True) -> None:
+        task = self.task
+        if task is None:
+            raise ValueError("No current task selected")
 
         path_subject = self.path / "subjects" / task.name
-        if not path_subject.exists():
-            path_subject.mkdir(parents=True)
+        path_subject.mkdir(parents=True, exist_ok=True)
 
-        path_rendu = self.path / "rendu" / task.name
-        if not path_rendu.exists():
-            path_rendu.mkdir(parents=True)
+        solution = self.solution_path(task)
+        solution.parent.mkdir(parents=True, exist_ok=True)
+        if not solution.exists():
+            # Never overwrite work the student has already written.
+            solution.write_text(solution_template(task), encoding="utf-8")
 
         text_examples = "\n\n"
-        for e in task.examples:
-            text_examples += e.input + "\n"
-            text_examples += e.output + "\n\n"
+        for example in task.examples:
+            text_examples += example.input + "\n"
+            text_examples += example.output + "\n\n"
 
-        for lang, text in task.description.model_dump().items():
-            file_name = f"{task.name}.{lang}.txt"
-            file_path = path_subject / file_name
+        forbidden = ""
+        if task.forbidden:
+            forbidden = "\nForbidden: " + ", ".join(task.forbidden) + "\n"
 
-            with open(file_path, "w", encoding="utf-8") as f:
-                f.write(
-                    text + "\n\n" + task.signature + text_examples
-                )
+        for lang, text in task.description.languages().items():
+            file_path = path_subject / f"{task.name}.{lang}.txt"
+            file_path.write_text(
+                text
+                + "\n\n"
+                + task.signature
+                + "\n"
+                + forbidden
+                + text_examples.rstrip("\n")
+                + "\n",
+                encoding="utf-8",
+            )
+        if save:
+            self.save()
+
+    # ------------------------------------------------------------- grading
 
     def check_task(self) -> bool:
-        task = self.get_task_by_id(self.current_task)
+        task = self.task
+        if task is None:
+            console.print("[red]No current task.[/red]")
+            return False
 
-        file_path = self.path / "rendu" / task.name / task.file
-
+        file_path = self.solution_path(task)
         console.rule(f"[bold cyan]Checking: {task.name}[/bold cyan]")
 
         if not file_path.is_file():
             console.print(
                 Panel(
-                    f"[red]File not found:[/red] {file_path}",
+                    f"[red]File not found:[/red] {escape(str(file_path))}",
                     title="[bold red]Error[/bold red]",
                     border_style="red",
                 )
             )
             return False
 
-        if task.forbidden:
-            try:
-                source = file_path.read_text(encoding="utf-8")
-                forbidden_usages = find_forbidden_usages(
-                    source, task.forbidden
-                )
-            except (OSError, SyntaxError) as exc:
-                console.print(
-                    Panel(
-                        f"[red]Failed to read or parse solution:[/red]\n{exc}",
-                        title="[bold red]Solution error[/bold red]",
-                        border_style="red",
-                    )
-                )
-                return False
-
-            if forbidden_usages:
-                details = "\n".join(
-                    f"{escape(name)} at line {line}"
-                    for name, line in forbidden_usages
-                )
-                console.print(
-                    Panel(
-                        "[bold red]Check failed: forbidden function used.[/bold red]\n"
-                        + details,
-                        title="[bold red]Forbidden usage[/bold red]",
-                        border_style="red",
-                    )
-                )
-                return False
-
-        module_name = task.file[:-3]
-
         try:
-            spec = importlib.util.spec_from_file_location(
-                module_name, file_path
-            )
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-        except Exception as exc:
+            source = file_path.read_text(encoding="utf-8")
+            forbidden_usages = find_forbidden_usages(source, task.forbidden)
+        except (OSError, SyntaxError, UnicodeDecodeError, ValueError) as exc:
             console.print(
                 Panel(
-                    f"[red]Failed to import module:[/red]\n{exc}",
+                    f"[red]Failed to read or parse solution:[/red]\n"
+                    f"{escape(str(exc))}",
+                    title="[bold red]Solution error[/bold red]",
+                    border_style="red",
+                )
+            )
+            return False
+
+        if forbidden_usages:
+            details = "\n".join(
+                f"{escape(name)} at line {line}"
+                for name, line in forbidden_usages
+            )
+            console.print(
+                Panel(
+                    "[bold red]Check failed: forbidden function used.[/bold red]\n"
+                    + details,
+                    title="[bold red]Forbidden usage[/bold red]",
+                    border_style="red",
+                )
+            )
+            return False
+
+        with console.status("[bold]Running tests...[/bold]"):
+            outcome = grade(task, file_path)
+
+        if outcome.import_error is not None:
+            console.print(
+                Panel(
+                    f"[red]Failed to import module:[/red]\n"
+                    f"{escape(outcome.import_error)}",
                     title="[bold red]Import error[/bold red]",
                     border_style="red",
                 )
@@ -267,63 +427,40 @@ class TaskManager:
         table.add_column("Got", overflow="fold")
         table.add_column("Status", justify="center")
 
-        all_passed = True
-
-        for idx, example in enumerate(task.examples, start=1):
-            try:
-                expression = ast.parse(example.input, mode="eval").body
-                function = getattr(module, expression.func.id)
-                arguments = [ast.literal_eval(argument) for argument in expression.args]
-                keyword_arguments = {
-                    keyword.arg: ast.literal_eval(keyword.value)
-                    for keyword in expression.keywords
-                }
-                result = function(*arguments, **keyword_arguments)
-                expected_result = ast.literal_eval(example.output)
-
-                if result != expected_result:
-                    all_passed = False
-                    table.add_row(
-                        str(idx),
-                        example.input,
-                        repr(expected_result),
-                        f"[red]{result!r}[/red]",
-                        "[bold red]FAIL[/bold red]",
-                    )
-                else:
-                    table.add_row(
-                        str(idx),
-                        example.input,
-                        repr(expected_result),
-                        f"[green]{result!r}[/green]",
-                        "[bold green]OK[/bold green]",
-                    )
-            except Exception as exc:
-                all_passed = False
-                table.add_row(
-                    str(idx),
-                    example.input,
-                    example.output,
-                    f"[red]Exception: {exc}[/red]",
-                    "[bold red]ERROR[/bold red]",
-                )
-
+        labels = {
+            "ok": ("green", "OK"),
+            "fail": ("red", "FAIL"),
+            "error": ("red", "ERROR"),
+            "timeout": ("red", "TIMEOUT"),
+            "skipped": ("dim", "SKIPPED"),
+        }
+        for idx, result in enumerate(outcome.results, start=1):
+            color, label = labels.get(result.status, ("red", "ERROR"))
+            table.add_row(
+                str(idx),
+                escape(result.input),
+                escape(result.expected),
+                f"[{color}]{escape(result.got)}[/{color}]",
+                f"[bold {color}]{label}[/bold {color}]",
+            )
         console.print(table)
 
-        if all_passed:
+        total = len(outcome.results)
+        ok = sum(result.status == "ok" for result in outcome.results)
+        if outcome.passed:
             console.print(
                 Panel(
-                    f"[bold green]All tests passed![/bold green] "
-                    f"({len(task.examples)}/{len(task.examples)})",
+                    f"[bold green]All tests passed![/bold green] ({ok}/{total})",
                     border_style="green",
                 )
             )
         else:
+            reason = " Time limit exceeded." if outcome.timed_out else ""
             console.print(
                 Panel(
-                    "[bold red]Some tests failed.[/bold red]",
+                    f"[bold red]Some tests failed.[/bold red] ({ok}/{total})"
+                    + reason,
                     border_style="red",
                 )
             )
-
-        return all_passed
+        return outcome.passed

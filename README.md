@@ -6,8 +6,10 @@ Interactive terminal shell for practising 42-style Python exam tasks. Simulates 
 
 - **Two modes** — Real (exam simulation) and Practice (free training)
 - **Automatic grading** — `grademe` runs your solution against test cases and shows a results table
-- **Multi-language task descriptions** — each task is described in EN, DE, FR, ES, IT
-- **14 tasks across 6 levels** — from easy warm-ups to hard algorithmic challenges
+- **Multi-language task descriptions** — each task is described in EN, DE, FR, ES, IT, RU, TR, ZH, AR
+- **28 tasks in ranks 03–05** — from easy warm-ups to hard algorithmic challenges
+- **Reference solutions** — viewable in practice mode only
+- **Resumable sessions** — come back to an exam or practice session later
 - **Clean terminal UI** — built with [Rich](https://github.com/Textualize/rich)
 
 ## Installation
@@ -29,91 +31,108 @@ pip install .
 ## Usage
 
 ```bash
-examshell42
+examshell42            # check the exam sites for task updates, then start
+examshell42 --offline  # skip the update check
+examshell42 --version
 ```
 
-On launch you choose an available exam rank, then a mode. In the mode menu,
-choose `b` to return to rank selection:
+If saved sessions exist in the current directory, examshell first offers to
+**resume the last session**, open another saved one, or start a new one.
+Otherwise you choose an exam rank, then a mode:
 
 ```
 ╭─ Choose your Exam mode ─╮
 │ Real mode       (1)     │
 │ Practice mode   (2)     │
 │ Best solutions  (3)     │
-│ Back to rank    (b)     │
+│ Back            (b)     │
 ╰─────────────────────────╯
 ```
 
-At startup, examshell attempts to refresh ranks 03, 04, and 05 from the exam
-sites and saves valid task data as `rank*.json`. If an update fails, existing
-local task files remain available and the application continues offline.
+At startup, examshell tries to refresh ranks 03, 04 and 05 from the exam sites
+and stores valid task data in `~/.local/share/examshell/` (or
+`$XDG_DATA_HOME/examshell`, or `$EXAMSHELL_DATA_DIR`). If an update fails, the
+bundled task files are used and the application continues offline.
+
+### Sessions
+
+Every session lives in its own folder (`exam42/`, `exam42-1/`, ...) and its
+progress is saved in `.examshell_session.json` after every step. When you
+`finish` (or press Ctrl+C / Ctrl+D), you can later **return to that session** or
+**start a new one** — both right away from the "What next?" menu and the next
+time you run `examshell42` from the same directory. A passed exam is not offered
+for resuming.
 
 ### Real mode
 
-Simulates the actual exam. Tasks are drawn randomly per level. Progress is distributed across the available levels; completing the final level reaches 100.
+Simulates the actual exam. Tasks are drawn randomly per level. Progress is
+distributed across the available levels; completing the final level reaches 100.
+Reference solutions are **not** available in this mode.
 
-| Command    | Description                  |
-|------------|------------------------------|
-| `grademe`  | Check your solution          |
-| `status`   | Show current task info again |
-| `finish`   | End the exam                 |
+| Command    | Description                           |
+|------------|---------------------------------------|
+| `grademe`  | Check your solution                   |
+| `subject`  | Show the task description             |
+| `status`   | Show current task info again          |
+| `finish`   | Leave the exam (saved, can be resumed)|
 
 ### Practice mode
 
 Work through all tasks in any order, retry freely, no score pressure.
 
-| Command    | Description                      |
-|------------|----------------------------------|
-| `grademe`  | Check your solution              |
-| `list`     | Show all available tasks         |
-| `choose`   | Pick a task by number            |
-| `skip`     | Move to the next task            |
-| `status`   | Show current task info again     |
-| `finish`   | End the practice session         |
+| Command       | Description                                   |
+|---------------|-----------------------------------------------|
+| `grademe`     | Check your solution                           |
+| `subject`     | Show the task description                     |
+| `solution`    | Show the reference solution (asks first if the task is unsolved) and save a copy to `solutions/` |
+| `list`        | Show all tasks, with solved ones marked       |
+| `choose [N]`  | Pick a task by number                         |
+| `next`/`skip` | Move to the next task                         |
+| `prev`        | Move to the previous task                     |
+| `status`      | Show current task info again                  |
+| `finish`      | Leave practice (saved, can be resumed)        |
 
 ### Best solutions
 
-Downloads available reference solutions into the session's `solutions/` folder
-without running them or overwriting existing files. The public source repository
-uses `rankN/<task-name>/<task-file>` paths; missing solutions are reported in
-the results table.
+Saves the reference solutions of a whole rank into
+`exam42_solutions/rankNN/<task>/<file>` without overwriting existing files.
+Solutions are bundled with the package; for tasks added later by an update they
+are fetched from the public
+[examshell-solutions](https://github.com/Denishttps/examshell-solutions)
+repository.
 
 ## How it works
 
-When a session starts, examshell creates a working directory (`exam42/`) with two sub-folders:
+When a session starts, examshell creates a working directory with:
 
 ```
 exam42/
+├── .examshell_session.json      ← saved progress
 ├── subjects/
 │   └── <task_name>/
-│       ├── <task_name>.en.txt   ← task description + signature + examples
-│       ├── <task_name>.de.txt
+│       ├── <task_name>.en.txt   ← description + signature + examples
+│       ├── <task_name>.de.txt   (also fr, es, it, ru, tr, zh, ar)
 │       └── ...
 └── rendu/
     └── <task_name>/
-        └── <task_name>.py       ← put your solution here
+        └── <task_name>.py       ← created for you with the function signature
 ```
 
-Write your solution in `rendu/<task_name>/<task_name>.py`, then run `grademe`. The shell imports your file, executes each example against it, and prints a pass/fail table.
+Write your solution in `rendu/<task_name>/<task_name>.py` (the file is created
+with the required signature; it is never overwritten), then run `grademe`.
+Your code runs in a separate Python process with a 10 second time limit, so an
+infinite loop, `sys.exit()` or `input()` cannot freeze or kill the shell. Each
+example is called with literal arguments and the result is compared with the
+expected value (`1` is not accepted where `True` is expected). Forbidden
+functions listed in the subject are rejected before running.
 
 ## Tasks
 
-| Level | Difficulty | Task |
-|-------|------------|------|
-| 1 | Easy | `py_bracket_validator` — validate bracket pairs `()[]{}` |
-| 1 | Easy | `py_cryptic_sorter` — custom sort logic |
-| 2 | Easy | `py_echo_validator` — string validation |
-| 2 | Easy | `py_mirror_matrix` — matrix mirroring |
-| 3 | Medium | `py_hidenp` — hidden number problem |
-| 3 | Medium | `py_inter` — intersection of sequences |
-| 3 | Medium | `py_number_base_converter` — base conversion |
-| 3 | Medium | `py_pattern_tracker` — pattern detection |
-| 4 | Medium | `py_anagram` — anagram check |
-| 4 | Medium | `py_shadow_merge` — merge operations |
-| 4 | Medium | `py_string_permutation_checker` — permutation check |
-| 5 | Hard | `py_string_sculptor` — string transformation |
-| 5 | Hard | `py_twist_sequence` — sequence manipulation |
-| 6 | Hard | `py_whisper_cipher` — cipher encoding |
+| Rank | Levels | Tasks |
+|------|--------|-------|
+| 03   | 6      | 14 (`py_bracket_validator`, `py_cryptic_sorter`, ... `py_whisper_cipher`) |
+| 04   | 4      | 7 (`py_array_rotation_detector`, ... `py_sliding_window_maximum`) |
+| 05   | 3      | 7 (`py_compress_decompress`, ... `py_word_ladder`) |
 
 ## Dependencies
 
@@ -126,15 +145,20 @@ Write your solution in `rendu/<task_name>/<task_name>.py`, then run `grademe`. T
 
 ```
 src/examshell/
-├── __init__.py
-├── __main__.py
-├── main.py           # CLI entry point, mode logic, UI screens
+├── main.py           # CLI entry point, menus, real/practice/solutions modes
+├── task_generator.py # TaskManager: task selection, files, scoring, sessions
+├── grader.py         # runs a solution in a subprocess with a time limit
+├── _runner.py        # the script executed in that subprocess
+├── storage.py        # task data locations, session save/load
+├── solutions.py      # reference solutions (bundled, remote fallback)
 ├── models.py         # Pydantic models (Task, Description, Example)
-├── task_generator.py # TaskManager: file creation, grading, task selection
-├── config.py
+├── utils.py          # downloading task data from the exam sites
 └── data/
-    └── data.json     # All task definitions
+    ├── rank3.json, rank4.json, rank5.json   # bundled task definitions
+    └── solutions/rankN/<task>.py            # bundled reference solutions
 ```
+
+Run the tests with `python -m unittest`.
 
 ## License
 

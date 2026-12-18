@@ -36,43 +36,42 @@ def _extract_subjects(source: str) -> list[dict]:
         for declaration in statement["declarations"]:
             if declaration["id"].get("name") == "SUBJECTS":
                 subjects = _to_python(declaration["init"])
-                TypeAdapter(list[Task]).validate_python(subjects)
+                tasks = TypeAdapter(list[Task]).validate_python(subjects)
+                if not tasks:
+                    raise ValueError("SUBJECTS is empty")
                 return subjects
     raise ValueError("SUBJECTS was not found in the downloaded JavaScript")
 
 
-def download_subjects(url: str, output_path: str) -> None:
-    response = requests.get(url, timeout=10)
-    response.raise_for_status()
-    subjects = _extract_subjects(response.text)
-
-    path = Path(output_path)
+def _atomic_write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = path.with_name(path.name + ".tmp")
     try:
-        with temporary_path.open("w", encoding="utf-8") as file:
-            json.dump(subjects, file, ensure_ascii=False, indent=2)
+        temporary_path.write_text(text, encoding="utf-8")
         temporary_path.replace(path)
     finally:
         temporary_path.unlink(missing_ok=True)
 
 
-def download_solution(url: str, output_path: str) -> bool:
+def download_subjects(url: str, output_path: str, timeout: float = 5) -> None:
+    response = requests.get(url, timeout=timeout)
+    response.raise_for_status()
+    response.encoding = "utf-8"
+    subjects = _extract_subjects(response.text)
+    _atomic_write(
+        Path(output_path), json.dumps(subjects, ensure_ascii=False, indent=2)
+    )
+
+
+def download_solution(url: str, output_path: str, timeout: float = 5) -> bool:
     path = Path(output_path)
     if path.is_file():
         return True
 
-    response = requests.get(url, timeout=10)
+    response = requests.get(url, timeout=timeout)
     if response.status_code == 404:
         return False
     response.raise_for_status()
     ast.parse(response.text)
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = path.with_name(path.name + ".tmp")
-    try:
-        temporary_path.write_text(response.text, encoding="utf-8")
-        temporary_path.replace(path)
-    finally:
-        temporary_path.unlink(missing_ok=True)
+    _atomic_write(path, response.text)
     return True
