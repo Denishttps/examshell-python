@@ -1,3 +1,3 @@
 """examshell — interactive 42-style exam practice shell."""
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
 
-from .models import Task
+from .models import Example, Task
 
 SESSION_FILE = ".examshell_session.json"
 SESSION_DIR_PREFIX = "exam42"
@@ -99,6 +99,39 @@ def bundled_solution(rank: int, task: Task) -> str | None:
         return entry.read_text(encoding="utf-8")
     except (FileNotFoundError, OSError):
         return None
+
+
+def hidden_tests(rank: int, task: Task) -> list[Example]:
+    """Extra test cases that are not shown in the subject.
+
+    Cases are matched by task name and dropped if they call a function the
+    task does not ask for, so a renamed upstream task never gets bogus tests.
+    """
+    entry = (
+        resources.files("examshell.data")
+        .joinpath("tests")
+        .joinpath(f"rank{rank}.json")
+    )
+    try:
+        with entry.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(data, dict) or not isinstance(data.get(task.name), list):
+        return []
+
+    allowed = set(task.required_functions)
+    allowed.add(task.signature.split("(", 1)[0].removeprefix("def ").strip())
+    shown = {example.input for example in task.examples}
+    tests = []
+    for raw in data[task.name]:
+        try:
+            example = Example.model_validate(raw)
+        except ValidationError:
+            continue
+        if example.function_name in allowed and example.input not in shown:
+            tests.append(example)
+    return tests
 
 
 # --------------------------------------------------------------- sessions

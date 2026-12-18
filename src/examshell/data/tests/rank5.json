@@ -1,0 +1,196 @@
+{
+  "py_compress_decompress": [
+    {
+      "input": "compress(\"a\")",
+      "output": "\"a\""
+    },
+    {
+      "input": "compress(\"aaaaaaaaaaaa\")",
+      "output": "\"a12\""
+    },
+    {
+      "input": "compress(\"abc\")",
+      "output": "\"abc\""
+    },
+    {
+      "input": "compress(\"aaAA\")",
+      "output": "\"a2A2\""
+    },
+    {
+      "input": "decompress(\"a12\")",
+      "output": "\"aaaaaaaaaaaa\""
+    },
+    {
+      "input": "decompress(\"\")",
+      "output": "\"\""
+    },
+    {
+      "input": "decompress(\"abc\")",
+      "output": "\"abc\""
+    },
+    {
+      "input": "decompress(\"x3y1z\")",
+      "output": "\"xxxyz\""
+    }
+  ],
+  "py_spiral_matrix": [
+    {
+      "input": "generate_spiral(0)",
+      "output": "[]"
+    },
+    {
+      "input": "generate_spiral(2)",
+      "output": "[[1, 2], [4, 3]]"
+    },
+    {
+      "input": "generate_spiral(4)",
+      "output": "[[1, 2, 3, 4], [12, 13, 14, 5], [11, 16, 15, 6], [10, 9, 8, 7]]"
+    },
+    {
+      "input": "generate_spiral(5)",
+      "output": "[[1, 2, 3, 4, 5], [16, 17, 18, 19, 6], [15, 24, 25, 20, 7], [14, 23, 22, 21, 8], [13, 12, 11, 10, 9]]"
+    }
+  ],
+  "py_graph_cycle_detector": [
+    {
+      "input": "py_graph_cycle_detector({0: [0]})",
+      "output": "True"
+    },
+    {
+      "input": "py_graph_cycle_detector({0: [1], 1: []})",
+      "output": "False"
+    },
+    {
+      "input": "py_graph_cycle_detector({0: [1], 1: [], 2: [3], 3: [2]})",
+      "output": "True"
+    },
+    {
+      "input": "py_graph_cycle_detector({0: [1, 2], 1: [3], 2: [3], 3: []})",
+      "output": "False"
+    },
+    {
+      "input": "py_graph_cycle_detector({0: [1]})",
+      "output": "False"
+    },
+    {
+      "input": "py_graph_cycle_detector({1: [2], 2: [3], 3: [4], 4: [2]})",
+      "output": "True"
+    }
+  ],
+  "py_room_scheduler": [
+    {
+      "input": "py_room_scheduler([[0, 10], [10, 20]])",
+      "output": "{\"total_rooms\": 1, \"schedule\": [[[0, 10], [10, 20]]]}"
+    },
+    {
+      "input": "py_room_scheduler([[1, 5], [2, 6], [3, 7]])",
+      "output": "{\"total_rooms\": 3, \"schedule\": [[[1, 5]], [[2, 6]], [[3, 7]]]}"
+    },
+    {
+      "input": "py_room_scheduler([[5, 10], [0, 3]])",
+      "output": "{\"total_rooms\": 1, \"schedule\": [[[0, 3], [5, 10]]]}"
+    },
+    {
+      "input": "py_room_scheduler([[0, 5], [1, 2], [3, 4]])",
+      "output": "{\"total_rooms\": 2, \"schedule\": [[[0, 5]], [[1, 2], [3, 4]]]}"
+    },
+    {
+      "input": "py_room_scheduler([[7, 8]])",
+      "output": "{\"total_rooms\": 1, \"schedule\": [[[7, 8]]]}"
+    }
+  ],
+  "py_island_matrix_counter": [
+    {
+      "input": "island_matrix_counter([[\"0\"]])",
+      "output": "0"
+    },
+    {
+      "input": "island_matrix_counter([[\"1\"]])",
+      "output": "1"
+    },
+    {
+      "input": "island_matrix_counter([[\"1\", \"0\"], [\"0\", \"1\"]])",
+      "output": "2"
+    },
+    {
+      "input": "island_matrix_counter([[]])",
+      "output": "0"
+    },
+    {
+      "input": "island_matrix_counter([[\"1\", \"1\", \"1\"], [\"1\", \"0\", \"1\"], [\"1\", \"1\", \"1\"]])",
+      "output": "1"
+    },
+    {
+      "input": "island_matrix_counter([[\"1\", \"0\", \"1\"], [\"0\", \"1\", \"0\"], [\"1\", \"0\", \"1\"]])",
+      "output": "5"
+    },
+    {
+      "input": "island_matrix_counter([[\"1\", \"1\", \"0\", \"1\"], [\"0\", \"1\", \"0\", \"1\"], [\"0\", \"1\", \"1\", \"1\"]])",
+      "output": "1"
+    }
+  ],
+  "py_prism_detector": [
+    {
+      "input": "prism_detector([\"ABC\"], \"ABC\")",
+      "output": "[(0, 0, \"H\")]"
+    },
+    {
+      "input": "prism_detector([\"CBA\"], \"ABC\")",
+      "output": "[(2, 0, \"H-\")]"
+    },
+    {
+      "input": "prism_detector([\"A\", \"B\", \"C\"], \"ABC\")",
+      "output": "[(0, 0, \"V\")]"
+    },
+    {
+      "input": "prism_detector([\"C\", \"B\", \"A\"], \"ABC\")",
+      "output": "[(0, 2, \"V-\")]"
+    },
+    {
+      "input": "prism_detector([\"A..\", \".B.\", \"..C\"], \"ABC\")",
+      "output": "[(0, 0, \"D1\")]"
+    },
+    {
+      "input": "prism_detector([\"C..\", \".B.\", \"..A\"], \"ABC\")",
+      "output": "[(2, 2, \"D1-\")]"
+    },
+    {
+      "input": "prism_detector([\"AB\"], \"\")",
+      "output": "[]"
+    },
+    {
+      "input": "prism_detector([\"XYZ\"], \"ABC\")",
+      "output": "[]"
+    },
+    {
+      "input": "prism_detector([\"AB\"], \"ABC\")",
+      "output": "[]"
+    }
+  ],
+  "py_word_ladder": [
+    {
+      "input": "word_ladder(\"a\", \"c\", [\"a\", \"b\", \"c\"])",
+      "output": "2"
+    },
+    {
+      "input": "word_ladder(\"hot\", \"dog\", [\"hot\", \"dog\"])",
+      "output": "0"
+    },
+    {
+      "input": "word_ladder(\"hot\", \"dog\", [\"hot\", \"dot\", \"dog\"])",
+      "output": "3"
+    },
+    {
+      "input": "word_ladder(\"lost\", \"cost\", [\"most\", \"fist\", \"lost\", \"cost\", \"fish\"])",
+      "output": "2"
+    },
+    {
+      "input": "word_ladder(\"hit\", \"cog\", [\"hot\", \"dot\", \"dog\", \"lot\", \"log\", \"cog\", \"hog\"])",
+      "output": "4"
+    },
+    {
+      "input": "word_ladder(\"abc\", \"xyz\", [\"xyz\"])",
+      "output": "0"
+    }
+  ]
+}

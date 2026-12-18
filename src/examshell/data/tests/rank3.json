@@ -1,0 +1,402 @@
+{
+  "py_bracket_validator": [
+    {
+      "input": "bracket_validator(\"]\")",
+      "output": "False"
+    },
+    {
+      "input": "bracket_validator(\"[\")",
+      "output": "False"
+    },
+    {
+      "input": "bracket_validator(\")(\")",
+      "output": "False"
+    },
+    {
+      "input": "bracket_validator(\"{[()()]}\")",
+      "output": "True"
+    },
+    {
+      "input": "bracket_validator(\"a]b[\")",
+      "output": "False"
+    },
+    {
+      "input": "bracket_validator(\"(((\")",
+      "output": "False"
+    },
+    {
+      "input": "bracket_validator(\"no brackets here\")",
+      "output": "True"
+    },
+    {
+      "input": "bracket_validator(\"{(a)[b]{c}}\")",
+      "output": "True"
+    },
+    {
+      "input": "bracket_validator(\"([]{})]\")",
+      "output": "False"
+    }
+  ],
+  "py_cryptic_sorter": [
+    {
+      "input": "cryptic_sorter([\"b\", \"a\", \"c\"])",
+      "output": "[\"a\", \"b\", \"c\"]"
+    },
+    {
+      "input": "cryptic_sorter([\"Bob\", \"alice\", \"Eve\", \"al\"])",
+      "output": "[\"al\", \"Bob\", \"Eve\", \"alice\"]"
+    },
+    {
+      "input": "cryptic_sorter([\"bb\", \"BB\", \"Bb\", \"aa\"])",
+      "output": "[\"aa\", \"bb\", \"BB\", \"Bb\"]"
+    },
+    {
+      "input": "cryptic_sorter([\"z\", \"abc\", \"yy\", \"x\"])",
+      "output": "[\"x\", \"z\", \"yy\", \"abc\"]"
+    },
+    {
+      "input": "cryptic_sorter([\"a2\", \"a1\", \"ab\"])",
+      "output": "[\"a1\", \"a2\", \"ab\"]"
+    },
+    {
+      "input": "cryptic_sorter([\"same\", \"same\", \"SAME\"])",
+      "output": "[\"same\", \"same\", \"SAME\"]"
+    },
+    {
+      "input": "cryptic_sorter([\"dog\", \"Cat\", \"ant\", \"Bee\"])",
+      "output": "[\"ant\", \"Bee\", \"Cat\", \"dog\"]"
+    }
+  ],
+  "py_echo_validator": [
+    {
+      "input": "echo_validator(\"a\")",
+      "output": "True"
+    },
+    {
+      "input": "echo_validator(\"Ab\")",
+      "output": "False"
+    },
+    {
+      "input": "echo_validator(\"No lemon, no melon\")",
+      "output": "True"
+    },
+    {
+      "input": "echo_validator(\"Step on no pets!\")",
+      "output": "True"
+    },
+    {
+      "input": "echo_validator(\"abcd dcbx\")",
+      "output": "False"
+    },
+    {
+      "input": "echo_validator(\"Aa\")",
+      "output": "True"
+    },
+    {
+      "input": "echo_validator(\"a1b2a\")",
+      "output": "True"
+    }
+  ],
+  "py_mirror_matrix": [
+    {
+      "input": "mirror_matrix([])",
+      "output": "[]"
+    },
+    {
+      "input": "mirror_matrix([[]])",
+      "output": "[[]]"
+    },
+    {
+      "input": "mirror_matrix([[1, 2], [3]])",
+      "output": "[[2, 1], [3]]"
+    },
+    {
+      "input": "mirror_matrix([[0, 0, 1], [1, 0, 0]])",
+      "output": "[[1, 0, 0], [0, 0, 1]]"
+    },
+    {
+      "input": "mirror_matrix([[5], [6], [7]])",
+      "output": "[[5], [6], [7]]"
+    }
+  ],
+  "py_hidenp": [
+    {
+      "input": "hidenp(\"\", \"\")",
+      "output": "True"
+    },
+    {
+      "input": "hidenp(\"abc\", \"abc\")",
+      "output": "True"
+    },
+    {
+      "input": "hidenp(\"abc\", \"cba\")",
+      "output": "False"
+    },
+    {
+      "input": "hidenp(\"A\", \"a\")",
+      "output": "False"
+    },
+    {
+      "input": "hidenp(\"a\", \"\")",
+      "output": "False"
+    },
+    {
+      "input": "hidenp(\"aab\", \"abab\")",
+      "output": "True"
+    },
+    {
+      "input": "hidenp(\"abb\", \"aab\")",
+      "output": "False"
+    }
+  ],
+  "py_inter": [
+    {
+      "input": "inter(\"aaa\", \"a\")",
+      "output": "\"a\""
+    },
+    {
+      "input": "inter(\"abc\", \"\")",
+      "output": "\"\""
+    },
+    {
+      "input": "inter(\"zyx\", \"xyz\")",
+      "output": "\"zyx\""
+    },
+    {
+      "input": "inter(\"padinton\", \"paqefwtdjetyiytjneytjoeyjnejeyj\")",
+      "output": "\"padinto\""
+    },
+    {
+      "input": "inter(\"ddf6vewg64f\", \"gtwthgdwthdwfteewhrtag6h4ffdhsd\")",
+      "output": "\"df6ewg4\""
+    },
+    {
+      "input": "inter(\"aAbB\", \"ab\")",
+      "output": "\"ab\""
+    }
+  ],
+  "py_number_base_converter": [
+    {
+      "input": "number_base_converter(\"0\", 10, 2)",
+      "output": "\"0\""
+    },
+    {
+      "input": "number_base_converter(\"1010\", 2, 2)",
+      "output": "\"1010\""
+    },
+    {
+      "input": "number_base_converter(\"0010\", 2, 10)",
+      "output": "\"2\""
+    },
+    {
+      "input": "number_base_converter(\"ZZ\", 36, 16)",
+      "output": "\"50F\""
+    },
+    {
+      "input": "number_base_converter(\"FFFFFFFF\", 16, 2)",
+      "output": "\"11111111111111111111111111111111\""
+    },
+    {
+      "input": "number_base_converter(\"2\", 2, 10)",
+      "output": "\"ERROR\""
+    },
+    {
+      "input": "number_base_converter(\"10\", 10, 37)",
+      "output": "\"ERROR\""
+    },
+    {
+      "input": "number_base_converter(\"10\", 37, 10)",
+      "output": "\"ERROR\""
+    },
+    {
+      "input": "number_base_converter(\"\", 10, 2)",
+      "output": "\"ERROR\""
+    },
+    {
+      "input": "number_base_converter(\"12 3\", 10, 2)",
+      "output": "\"ERROR\""
+    },
+    {
+      "input": "number_base_converter(\"777\", 8, 10)",
+      "output": "\"511\""
+    }
+  ],
+  "py_pattern_tracker": [
+    {
+      "input": "pattern_tracker(\"\")",
+      "output": "0"
+    },
+    {
+      "input": "pattern_tracker(\"89\")",
+      "output": "1"
+    },
+    {
+      "input": "pattern_tracker(\"90\")",
+      "output": "0"
+    },
+    {
+      "input": "pattern_tracker(\"0123456789\")",
+      "output": "9"
+    },
+    {
+      "input": "pattern_tracker(\"1 2\")",
+      "output": "0"
+    },
+    {
+      "input": "pattern_tracker(\"12 23\")",
+      "output": "2"
+    },
+    {
+      "input": "pattern_tracker(\"4545\")",
+      "output": "2"
+    }
+  ],
+  "py_anagram": [
+    {
+      "input": "anagram(\"A gentleman\", \"Elegant man\")",
+      "output": "True"
+    },
+    {
+      "input": "anagram(\"abc\", \"ab c\")",
+      "output": "True"
+    },
+    {
+      "input": "anagram(\"aab\", \"abb\")",
+      "output": "False"
+    },
+    {
+      "input": "anagram(\"Listen\", \"Silent \")",
+      "output": "True"
+    },
+    {
+      "input": "anagram(\"a\", \"\")",
+      "output": "False"
+    },
+    {
+      "input": "anagram(\"School master\", \"The classroom\")",
+      "output": "True"
+    }
+  ],
+  "py_shadow_merge": [
+    {
+      "input": "shadow_merge([], [])",
+      "output": "[]"
+    },
+    {
+      "input": "shadow_merge([5], [1])",
+      "output": "[1, 5]"
+    },
+    {
+      "input": "shadow_merge([-3, 0, 2], [-5, 1])",
+      "output": "[-5, -3, 0, 1, 2]"
+    },
+    {
+      "input": "shadow_merge([1, 2, 3], [])",
+      "output": "[1, 2, 3]"
+    },
+    {
+      "input": "shadow_merge([2, 2], [2, 2])",
+      "output": "[2, 2, 2, 2]"
+    },
+    {
+      "input": "shadow_merge([1, 10, 100], [5, 50, 500, 5000])",
+      "output": "[1, 5, 10, 50, 100, 500, 5000]"
+    }
+  ],
+  "py_string_permutation_checker": [
+    {
+      "input": "string_permutation_checker(\"aab\", \"abb\")",
+      "output": "False"
+    },
+    {
+      "input": "string_permutation_checker(\"!a b\", \"b a!\")",
+      "output": "True"
+    },
+    {
+      "input": "string_permutation_checker(\"aa\", \"a\")",
+      "output": "False"
+    },
+    {
+      "input": "string_permutation_checker(\"abc \", \"abc\")",
+      "output": "False"
+    },
+    {
+      "input": "string_permutation_checker(\"123\", \"321\")",
+      "output": "True"
+    }
+  ],
+  "py_string_sculptor": [
+    {
+      "input": "string_sculptor(\"  hi\")",
+      "output": "\"  hI\""
+    },
+    {
+      "input": "string_sculptor(\"a b c\")",
+      "output": "\"a b c\""
+    },
+    {
+      "input": "string_sculptor(\"HELLO WORLD\")",
+      "output": "\"hElLo wOrLd\""
+    },
+    {
+      "input": "string_sculptor(\"ab-cd\")",
+      "output": "\"aB-cD\""
+    },
+    {
+      "input": "string_sculptor(\"x1y2z\")",
+      "output": "\"x1Y2z\""
+    },
+    {
+      "input": "string_sculptor(\"123\")",
+      "output": "\"123\""
+    }
+  ],
+  "py_twist_sequence": [
+    {
+      "input": "twist_sequence([1], 100)",
+      "output": "[1]"
+    },
+    {
+      "input": "twist_sequence([1, 2], 2)",
+      "output": "[1, 2]"
+    },
+    {
+      "input": "twist_sequence([1, 2, 3, 4, 5], 7)",
+      "output": "[4, 5, 1, 2, 3]"
+    },
+    {
+      "input": "twist_sequence([1, 2, 3, 4, 5], 5)",
+      "output": "[1, 2, 3, 4, 5]"
+    },
+    {
+      "input": "twist_sequence([9, 8], 1)",
+      "output": "[8, 9]"
+    }
+  ],
+  "py_whisper_cipher": [
+    {
+      "input": "whisper_cipher(\"abc\", 26)",
+      "output": "\"abc\""
+    },
+    {
+      "input": "whisper_cipher(\"abc\", 52)",
+      "output": "\"abc\""
+    },
+    {
+      "input": "whisper_cipher(\"a\", -27)",
+      "output": "\"z\""
+    },
+    {
+      "input": "whisper_cipher(\"Zz\", 1)",
+      "output": "\"Aa\""
+    },
+    {
+      "input": "whisper_cipher(\"Hello, World!\", 13)",
+      "output": "\"Uryyb, Jbeyq!\""
+    },
+    {
+      "input": "whisper_cipher(\"123 !?\", 4)",
+      "output": "\"123 !?\""
+    }
+  ]
+}

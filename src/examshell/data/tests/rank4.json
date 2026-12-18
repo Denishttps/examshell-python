@@ -1,0 +1,204 @@
+{
+  "py_array_rotation_detector": [
+    {
+      "input": "array_rotation_detector([1, 1, 2], [1, 2, 1])",
+      "output": "True"
+    },
+    {
+      "input": "array_rotation_detector([1, 1, 2], [1, 2, 2])",
+      "output": "False"
+    },
+    {
+      "input": "array_rotation_detector([1], [1])",
+      "output": "True"
+    },
+    {
+      "input": "array_rotation_detector([1], [2])",
+      "output": "False"
+    },
+    {
+      "input": "array_rotation_detector([1, 2, 3], [2, 3, 1])",
+      "output": "True"
+    },
+    {
+      "input": "array_rotation_detector([\"a\", \"b\"], [\"b\", \"a\"])",
+      "output": "True"
+    },
+    {
+      "input": "array_rotation_detector([], [1])",
+      "output": "False"
+    },
+    {
+      "input": "array_rotation_detector([1, 2, 3, 4], [3, 4, 2, 1])",
+      "output": "False"
+    }
+  ],
+  "py_constellation_mapper": [
+    {
+      "input": "constellation_mapper([(0, 0)], 1)",
+      "output": "['*']"
+    },
+    {
+      "input": "constellation_mapper([(0, 1)], 2)",
+      "output": "['.*', '..']"
+    },
+    {
+      "input": "constellation_mapper([(-1, 0), (0, -1)], 2)",
+      "output": "['..', '..']"
+    },
+    {
+      "input": "constellation_mapper([(0, 0), (1, 1)], 0)",
+      "output": "[]"
+    },
+    {
+      "input": "constellation_mapper([(3, 0), (0, 3)], 4)",
+      "output": "['...*', '....', '....', '*...']"
+    }
+  ],
+  "py_list_intersection_finder": [
+    {
+      "input": "list_intersection_finder([[-3, -1, 0], [-1, 0, 2]])",
+      "output": "[-1, 0]"
+    },
+    {
+      "input": "list_intersection_finder([[1, 2, 3]])",
+      "output": "[1, 2, 3]"
+    },
+    {
+      "input": "list_intersection_finder([[1, 1, 1]])",
+      "output": "[1]"
+    },
+    {
+      "input": "list_intersection_finder([[], []])",
+      "output": "[]"
+    },
+    {
+      "input": "list_intersection_finder([[1, 2], [2, 3], [3, 4]])",
+      "output": "[]"
+    },
+    {
+      "input": "list_intersection_finder([[2, 4, 6, 8], [4, 8], [0, 4, 8, 16]])",
+      "output": "[4, 8]"
+    }
+  ],
+  "py_merge_sorted_lists": [
+    {
+      "input": "merge_sorted_lists([])",
+      "output": "[]"
+    },
+    {
+      "input": "merge_sorted_lists([[], [], []])",
+      "output": "[]"
+    },
+    {
+      "input": "merge_sorted_lists([[1, 2, 3]])",
+      "output": "[1, 2, 3]"
+    },
+    {
+      "input": "merge_sorted_lists([[-2, -2], [-2]])",
+      "output": "[-2, -2, -2]"
+    },
+    {
+      "input": "merge_sorted_lists([[1, 4, 7, 10], [2, 5, 8], [3, 6, 9, 11]])",
+      "output": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]"
+    },
+    {
+      "input": "merge_sorted_lists([[0], [], [-1, 1]])",
+      "output": "[-1, 0, 1]"
+    }
+  ],
+  "py_palindrome_partitioner": [
+    {
+      "input": "palindrome_partitioner(\"\")",
+      "output": "0"
+    },
+    {
+      "input": "palindrome_partitioner(\"a\")",
+      "output": "0"
+    },
+    {
+      "input": "palindrome_partitioner(\"ab\")",
+      "output": "1"
+    },
+    {
+      "input": "palindrome_partitioner(\"aaaa\")",
+      "output": "0"
+    },
+    {
+      "input": "palindrome_partitioner(\"abba\")",
+      "output": "0"
+    },
+    {
+      "input": "palindrome_partitioner(\"aabb\")",
+      "output": "1"
+    },
+    {
+      "input": "palindrome_partitioner(\"banana\")",
+      "output": "1"
+    },
+    {
+      "input": "palindrome_partitioner(\"abcde\")",
+      "output": "4"
+    },
+    {
+      "input": "palindrome_partitioner(\"aaabaa\")",
+      "output": "1"
+    },
+    {
+      "input": "palindrome_partitioner(\"ababbbabbababa\")",
+      "output": "3"
+    }
+  ],
+  "py_package_dependency_resolver": [
+    {
+      "input": "package_dependency_resolver({\"a\": [\"a\"]})",
+      "output": "[]"
+    },
+    {
+      "input": "package_dependency_resolver({\"a\": [\"missing\"]})",
+      "output": "[\"a\"]"
+    },
+    {
+      "input": "package_dependency_resolver({\"c\": [], \"b\": [], \"a\": []})",
+      "output": "[\"a\", \"b\", \"c\"]"
+    },
+    {
+      "input": "package_dependency_resolver({\"d\": [\"c\"], \"c\": [\"b\"], \"b\": [\"a\"], \"a\": []})",
+      "output": "[\"a\", \"b\", \"c\", \"d\"]"
+    },
+    {
+      "input": "package_dependency_resolver({\"top\": [\"left\", \"right\"], \"left\": [\"base\"], \"right\": [\"base\"], \"base\": []})",
+      "output": "[\"base\", \"left\", \"right\", \"top\"]"
+    },
+    {
+      "input": "package_dependency_resolver({\"a\": [], \"b\": [\"c\"], \"c\": [\"b\"]})",
+      "output": "[]"
+    }
+  ],
+  "py_sliding_window_maximum": [
+    {
+      "input": "sliding_window_maximum([4, 4, 4], 2)",
+      "output": "[4, 4]"
+    },
+    {
+      "input": "sliding_window_maximum([1], 1)",
+      "output": "[1]"
+    },
+    {
+      "input": "sliding_window_maximum([9, 8, 7, 6], 2)",
+      "output": "[9, 8, 7]"
+    },
+    {
+      "input": "sliding_window_maximum([1, 2, 3], -1)",
+      "output": "[]"
+    },
+    {
+      "input": "sliding_window_maximum([-4, -2, -5, -1], 2)",
+      "output": "[-2, -2, -1]"
+    },
+    {
+      "input": "sliding_window_maximum([2, 7, 1, 8, 2, 8, 1], 7)",
+      "output": "[8]"
+    }
+  ]
+}

@@ -14,6 +14,7 @@ from .storage import (
     SESSION_FILE,
     get_available_ranks,
     get_tasks,
+    hidden_tests,
     load_session,
     new_session_dir,
     save_session,
@@ -407,7 +408,9 @@ class TaskManager:
             return False
 
         with console.status("[bold]Running tests...[/bold]"):
-            outcome = grade(task, file_path)
+            outcome = grade(
+                task, file_path, hidden=hidden_tests(self.rank, task)
+            )
 
         if outcome.import_error is not None:
             console.print(
@@ -434,23 +437,50 @@ class TaskManager:
             "timeout": ("red", "TIMEOUT"),
             "skipped": ("dim", "SKIPPED"),
         }
-        for idx, result in enumerate(outcome.results, start=1):
-            color, label = labels.get(result.status, ("red", "ERROR"))
+
+        def add_row(label: str, result) -> None:
+            color, status = labels.get(result.status, ("red", "ERROR"))
             table.add_row(
-                str(idx),
+                label,
                 escape(result.input),
                 escape(result.expected),
                 f"[{color}]{escape(result.got)}[/{color}]",
-                f"[bold {color}]{label}[/bold {color}]",
+                f"[bold {color}]{status}[/bold {color}]",
             )
+
+        shown = [result for result in outcome.results if not result.hidden]
+        hidden = [result for result in outcome.results if result.hidden]
+        for idx, result in enumerate(shown, start=1):
+            add_row(str(idx), result)
+
+        if self.real_mode:
+            # Like the real exam: only the first failing hidden test is shown.
+            first_failure = next(
+                (
+                    (idx, result)
+                    for idx, result in enumerate(hidden, start=1)
+                    if result.status != "ok"
+                ),
+                None,
+            )
+            if first_failure is not None:
+                add_row(f"hidden {first_failure[0]}", first_failure[1])
+        else:
+            for idx, result in enumerate(hidden, start=1):
+                add_row(f"[dim]hidden {idx}[/dim]", result)
         console.print(table)
 
-        total = len(outcome.results)
-        ok = sum(result.status == "ok" for result in outcome.results)
+        def count(results) -> str:
+            ok = sum(result.status == "ok" for result in results)
+            return f"{ok}/{len(results)}"
+
+        summary = f"examples {count(shown)}"
+        if hidden:
+            summary += f", hidden tests {count(hidden)}"
         if outcome.passed:
             console.print(
                 Panel(
-                    f"[bold green]All tests passed![/bold green] ({ok}/{total})",
+                    f"[bold green]All tests passed![/bold green] ({summary})",
                     border_style="green",
                 )
             )
@@ -458,7 +488,7 @@ class TaskManager:
             reason = " Time limit exceeded." if outcome.timed_out else ""
             console.print(
                 Panel(
-                    f"[bold red]Some tests failed.[/bold red] ({ok}/{total})"
+                    f"[bold red]Some tests failed.[/bold red] ({summary})"
                     + reason,
                     border_style="red",
                 )

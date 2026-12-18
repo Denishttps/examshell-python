@@ -16,7 +16,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .models import Task
+from .models import Example, Task
 
 RUNNER = Path(__file__).with_name("_runner.py")
 MARKER = "@@EXAMSHELL-RESULT@@"
@@ -30,6 +30,7 @@ class ExampleResult:
     expected: str
     got: str
     status: str  # ok | fail | error | timeout | skipped
+    hidden: bool = False
 
 
 @dataclass
@@ -144,10 +145,16 @@ def _compare(got_repr: str, expected_text: str) -> str:
 
 
 def grade(
-    task: Task, solution: Path, timeout: float = DEFAULT_TIMEOUT
+    task: Task,
+    solution: Path,
+    timeout: float = DEFAULT_TIMEOUT,
+    hidden: list[Example] | None = None,
 ) -> GradeResult:
+    """Run the subject's examples, then the hidden tests, in one process."""
     solution = Path(solution).resolve()
-    calls = [example.input for example in task.examples]
+    cases = [(example, False) for example in task.examples]
+    cases += [(example, True) for example in hidden or []]
+    calls = [example.input for example, _ in cases]
     stdout, stderr, timed_out = _run(solution, calls, timeout)
     stderr = (stderr or "").strip()
 
@@ -170,7 +177,7 @@ def grade(
     outcome.timed_out = timed_out and not all_answered
 
     hung_reported = False
-    for index, example in enumerate(task.examples):
+    for index, (example, is_hidden) in enumerate(cases):
         message = by_index.get(index)
         if message is not None:
             got = str(message.get("got", ""))
@@ -179,7 +186,9 @@ def grade(
             else:
                 status = "error"
             outcome.results.append(
-                ExampleResult(example.input, example.output, _shorten(got), status)
+                ExampleResult(
+                    example.input, example.output, _shorten(got), status, is_hidden
+                )
             )
         elif timed_out and not hung_reported:
             hung_reported = True
@@ -189,6 +198,7 @@ def grade(
                     example.output,
                     f"no answer within {timeout:g}s (infinite loop?)",
                     "timeout",
+                    is_hidden,
                 )
             )
         else:
@@ -198,6 +208,7 @@ def grade(
                     example.output,
                     "not run" if timed_out else "grader crashed",
                     "skipped" if timed_out else "error",
+                    is_hidden,
                 )
             )
 

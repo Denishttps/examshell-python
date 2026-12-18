@@ -5,7 +5,7 @@ Interactive terminal shell for practising 42-style Python exam tasks. Simulates 
 ## Features
 
 - **Two modes** — Real (exam simulation) and Practice (free training)
-- **Automatic grading** — `grademe` runs your solution against test cases and shows a results table
+- **Automatic grading** — `grademe` runs your solution against the subject's examples and hidden tests and shows a results table
 - **Multi-language task descriptions** — each task is described in EN, DE, FR, ES, IT, RU, TR, ZH, AR
 - **28 tasks in ranks 03–05** — from easy warm-ups to hard algorithmic challenges
 - **Reference solutions** — viewable in practice mode only
@@ -126,6 +126,11 @@ example is called with literal arguments and the result is compared with the
 expected value (`1` is not accepted where `True` is expected). Forbidden
 functions listed in the subject are rejected before running.
 
+Besides the examples from the subject, every task has **hidden tests**
+(edge cases such as empty input, negative numbers or no possible answer),
+so hard-coding the examples does not pass. Practice mode shows every hidden
+test; real mode, like the exam, shows only the first one that fails.
+
 ## Tasks
 
 | Rank | Levels | Tasks |
@@ -155,7 +160,8 @@ src/examshell/
 ├── utils.py          # downloading task data from the exam sites
 └── data/
     ├── rank3.json, rank4.json, rank5.json   # bundled task definitions
-    └── solutions/rankN/<task>.py            # bundled reference solutions
+    ├── solutions/rankN/<task>.py            # bundled reference solutions
+    └── tests/rankN.json                     # hidden tests per task
 ```
 
 Run the tests with `python -m unittest`.

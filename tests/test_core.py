@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -5,15 +6,22 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from examshell.grader import grade
+from examshell.grader import grade, same_value
 from examshell.models import Example, Task
-from examshell.storage import bundled_solution, find_sessions, sanitize_session
+from examshell.storage import (
+    bundled_solution,
+    find_sessions,
+    get_available_ranks,
+    hidden_tests,
+    sanitize_session,
+)
 from examshell.task_generator import (
     TaskManager,
     find_forbidden_usages,
     get_tasks,
     solution_template,
 )
+from examshell.utils import _extract_subjects
 
 RANKS = (3, 4, 5)
 
@@ -303,3 +311,193 @@ class GraderTests(InTemporaryDirectory):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HiddenTestsTests(InTemporaryDirectory):
+    def test_every_task_has_hidden_tests_and_references_pass(self) -> None:
+        for rank in RANKS:
+            for task in get_tasks(rank):
+                hidden = hidden_tests(rank, task)
+                with self.subTest(task=task.name):
+                    self.assertGreaterEqual(len(hidden), 4)
+                    path = Path(task.file)
+                    path.write_text(bundled_solution(rank, task))
+                    outcome = grade(task, path.resolve(), hidden=hidden)
+                    self.assertTrue(outcome.passed, outcome)
+                    self.assertEqual(
+                        sum(result.hidden for result in outcome.results),
+                        len(hidden),
+                    )
+
+    def test_hidden_tests_are_not_in_subject(self) -> None:
+        for rank in RANKS:
+            for task in get_tasks(rank):
+                shown = {example.input for example in task.examples}
+                for test in hidden_tests(rank, task):
+                    self.assertNotIn(test.input, shown)
+
+    def test_hardcoded_examples_fail_hidden_tests(self) -> None:
+        task = get_tasks(3)[0]
+        table = {
+            example.input.split("(", 1)[1][:-1]: example.output
+            for example in task.examples
+        }
+        source = (
+            f"ANSWERS = {table!r}\n"
+            "def bracket_validator(s):\n"
+            "    return eval(ANSWERS.get(repr(s).replace(\"'\", '\"'), 'True'))\n"
+        )
+        path = Path("cheat.py")
+        path.write_text(source)
+        self.assertTrue(grade(task, path.resolve()).passed)  # examples only
+        outcome = grade(task, path.resolve(), hidden=hidden_tests(3, task))
+        self.assertFalse(outcome.passed)
+
+    def test_hidden_tests_for_unknown_function_are_dropped(self) -> None:
+        task = get_tasks(3)[0].model_copy(update={"name": "py_unknown"})
+        self.assertEqual(hidden_tests(3, task), [])
+        renamed = get_tasks(3)[0].model_copy(
+            update={"signature": "def other(s: str) -> bool:", "examples": []}
+        )
+        self.assertEqual(hidden_tests(3, renamed), [])
+
+    def _grade_output(self, real_mode: bool) -> tuple[bool, str]:
+        from examshell import task_generator
+
+        manager = TaskManager(real_mode=real_mode, rank=3)
+        task = next(t for t in manager.data if t.name == "py_bracket_validator")
+        manager.set_current_task(task)
+        manager.create_task_files()
+        # Right on every subject example, wrong on several hidden tests.
+        manager.solution_path(task).write_text(
+            "def bracket_validator(s):\n"
+            "    return s.count('(') == s.count(')') and '(]' not in s "
+            "and '([)]' not in s\n"
+        )
+        with task_generator.console.capture() as captured:
+            passed = manager.check_task()
+        return passed, captured.get()
+
+    def test_real_mode_shows_only_first_hidden_failure(self) -> None:
+        passed, output = self._grade_output(real_mode=True)
+        self.assertFalse(passed)
+        self.assertEqual(output.count("hidden "), 2)  # one row + summary
+
+    def test_practice_mode_shows_every_hidden_test(self) -> None:
+        passed, output = self._grade_output(real_mode=False)
+        self.assertFalse(passed)
+        total = len(hidden_tests(3, get_tasks(3)[0]))
+        self.assertEqual(output.count("hidden "), total + 1)
+
+
+class SameValueTests(unittest.TestCase):
+    def test_strict_types(self) -> None:
+        self.assertTrue(same_value([1, (2, "a")], [1, (2, "a")]))
+        self.assertFalse(same_value(1, True))
+        self.assertFalse(same_value(True, 1))
+        self.assertFalse(same_value([0], [False]))
+        self.assertFalse(same_value((1, 2), [1, 2]))
+        self.assertFalse(same_value({"a": 1}, {"a": True}))
+        self.assertTrue(same_value(2.0, 2))
+        self.assertFalse(same_value([1, 2], [1, 2, 3]))
+
+
+class TaskSelectionTests(InTemporaryDirectory):
+    def test_practice_walks_all_tasks_in_level_order(self) -> None:
+        manager = TaskManager(real_mode=False, rank=3)
+        seen = []
+        task = manager.get_next_task()
+        while task is not None:
+            seen.append(task)
+            task = manager.get_next_task()
+        self.assertEqual(len(seen), len(manager.data))
+        levels = [task.level for task in seen]
+        self.assertEqual(levels, sorted(levels))
+
+    def test_real_mode_draws_from_current_level(self) -> None:
+        manager = TaskManager(real_mode=True, rank=3)
+        for level in manager.levels:
+            manager.current_level = level
+            for _ in range(5):
+                self.assertEqual(manager.get_next_task().level, level)
+
+    def test_levels_with_gaps(self) -> None:
+        manager = TaskManager(real_mode=True, rank=3)
+        manager.data = [
+            task for task in manager.data if task.level in (1, 2, 4)
+        ]
+        manager.current_level = 2
+        manager.complete_current_level()
+        self.assertEqual(manager.current_level, 4)
+        self.assertEqual(manager.points, 66)
+        manager.complete_current_level()
+        self.assertEqual(manager.points, 100)
+
+    def test_completing_a_level_marks_task_solved(self) -> None:
+        manager = TaskManager(real_mode=True, rank=4)
+        task = manager.get_next_task()
+        manager.complete_current_level()
+        self.assertIn(task.id, manager.completed)
+
+    def test_subject_files_contain_signature_examples_and_forbidden(self) -> None:
+        manager = TaskManager(real_mode=False, rank=3)
+        task = next(task for task in manager.data if task.forbidden)
+        manager.set_current_task(task)
+        manager.create_task_files()
+        text = manager.subject_path(task).read_text(encoding="utf-8")
+        self.assertIn(task.signature, text)
+        self.assertIn("Forbidden:", text)
+        for example in task.examples:
+            self.assertIn(example.input, text)
+        languages = {
+            path.name.split(".")[-2]
+            for path in manager.subject_path(task).parent.iterdir()
+        }
+        self.assertEqual(languages, set(task.description.languages()))
+
+
+class DataSourceTests(InTemporaryDirectory):
+    def test_valid_user_update_is_preferred(self) -> None:
+        data_dir = Path(os.environ["EXAMSHELL_DATA_DIR"])
+        data_dir.mkdir(parents=True)
+        tasks = [task.model_dump() for task in get_tasks(3)][:2]
+        (data_dir / "rank3.json").write_text(json.dumps(tasks))
+        self.assertEqual(len(get_tasks(3)), 2)
+
+    def test_broken_user_update_falls_back_to_bundled(self) -> None:
+        data_dir = Path(os.environ["EXAMSHELL_DATA_DIR"])
+        data_dir.mkdir(parents=True)
+        bundled = len(get_tasks(3))
+        for content in ("{broken", "[]", json.dumps([{"id": 1}])):
+            (data_dir / "rank3.json").write_text(content)
+            self.assertEqual(len(get_tasks(3)), bundled)
+
+    def test_duplicate_ids_fall_back_to_bundled(self) -> None:
+        data_dir = Path(os.environ["EXAMSHELL_DATA_DIR"])
+        data_dir.mkdir(parents=True)
+        tasks = [task.model_dump() for task in get_tasks(3)][:2]
+        tasks[1]["id"] = tasks[0]["id"]
+        (data_dir / "rank3.json").write_text(json.dumps(tasks))
+        self.assertEqual(len(get_tasks(3)), 14)
+
+    def test_available_ranks(self) -> None:
+        self.assertEqual(get_available_ranks(), [3, 4, 5])
+
+    def test_extract_subjects_from_javascript(self) -> None:
+        task = get_tasks(3)[0].model_dump()
+        source = "const OTHER = 1;\nvar SUBJECTS = " + json.dumps([task]) + ";\n"
+        self.assertEqual(_extract_subjects(source)[0]["name"], task["name"])
+        with self.assertRaises(ValueError):
+            _extract_subjects("var NOTHING = [];")
+        with self.assertRaises(ValueError):
+            _extract_subjects("var SUBJECTS = [];")
+
+
+class TemplateTests(unittest.TestCase):
+    def test_template_imports_any_when_needed(self) -> None:
+        task = next(t for t in get_tasks(5) if "Any" in t.signature)
+        self.assertIn("from typing import Any", solution_template(task))
+
+    def test_template_stubs_extra_functions(self) -> None:
+        task = next(t for t in get_tasks(5) if t.name == "py_compress_decompress")
+        self.assertIn("def decompress(", solution_template(task))

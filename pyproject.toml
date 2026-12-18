@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "examshell-python"
-version = "0.2.0"
+version = "0.2.1"
 description = "Interactive 42-style exam practice shell for Python exercises"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,4 +26,4 @@ examshell42 = "examshell.main:cli"
 where = ["src"]
 
 [tool.setuptools.package-data]
-examshell = ["data/*.json", "data/solutions/*/*.py"]
+examshell = ["data/*.json", "data/solutions/*/*.py", "data/tests/*.json"]
