@@ -501,3 +501,87 @@ class TemplateTests(unittest.TestCase):
     def test_template_stubs_extra_functions(self) -> None:
         task = next(t for t in get_tasks(5) if t.name == "py_compress_decompress")
         self.assertIn("def decompress(", solution_template(task))
+
+
+class UpdaterTests(InTemporaryDirectory):
+    def test_version_comparison(self) -> None:
+        from examshell.updater import is_newer
+
+        self.assertTrue(is_newer("0.2.1", "0.2.0"))
+        self.assertTrue(is_newer("0.10.0", "0.9.9"))
+        self.assertTrue(is_newer("1.0", "0.99.99"))
+        self.assertFalse(is_newer("0.2.0", "0.2.0"))
+        self.assertFalse(is_newer("0.2", "0.2.0"))
+        self.assertFalse(is_newer("0.1.12", "0.2.0"))
+        self.assertFalse(is_newer("0.3.0rc1", "0.2.0"))
+        self.assertFalse(is_newer("garbage", "0.2.0"))
+
+    def test_upgrade_command_matches_install_method(self) -> None:
+        from examshell.updater import upgrade_command
+
+        self.assertEqual(
+            upgrade_command("1.0", "/home/u/.local/share/uv/tools/examshell-python"),
+            ["uv", "tool", "install", "examshell-python==1.0"],
+        )
+        self.assertEqual(
+            upgrade_command("1.0", "/home/u/.local/share/pipx/venvs/examshell-python"),
+            ["pipx", "install", "--force", "examshell-python==1.0"],
+        )
+        self.assertEqual(
+            upgrade_command("1.0", "/usr")[1:],
+            ["-m", "pip", "install", "examshell-python==1.0"],
+        )
+
+    def test_pip_fallback_uses_pypi(self) -> None:
+        import sys
+
+        from examshell.updater import fallback_command, upgrade_command
+
+        command = upgrade_command("1.0", "/usr")
+        self.assertEqual(
+            fallback_command(command)[-2:], ["--index-url", "https://pypi.org/simple"]
+        )
+        self.assertIsNone(fallback_command(["pipx", "install", "x"]))
+        self.assertEqual(command[0], sys.executable)
+
+    def test_update_offered_and_skipped(self) -> None:
+        from unittest import mock
+
+        from examshell import updater
+
+        with mock.patch.object(updater, "installed_version", return_value="0.2.0"), \
+                mock.patch.object(updater, "is_editable_install", return_value=False), \
+                mock.patch.object(updater, "latest_version", return_value="0.3.0"), \
+                mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(updater.SKIP_ENV, None)
+            self.assertEqual(updater.available_update(), ("0.2.0", "0.3.0"))
+            updater.skip_version("0.3.0")
+            self.assertIsNone(updater.available_update())
+
+    def test_no_update_for_editable_or_offline_failure(self) -> None:
+        from unittest import mock
+
+        from examshell import updater
+
+        with mock.patch.object(updater, "installed_version", return_value="0.2.0"), \
+                mock.patch.object(updater, "is_editable_install", return_value=True):
+            self.assertIsNone(updater.available_update())
+        with mock.patch.object(updater, "installed_version", return_value="0.2.0"), \
+                mock.patch.object(updater, "is_editable_install", return_value=False), \
+                mock.patch.object(
+                    updater.requests, "get",
+                    side_effect=updater.requests.ConnectionError,
+                ):
+            self.assertIsNone(updater.available_update())
+
+    def test_latest_version_is_cached(self) -> None:
+        from unittest import mock
+
+        from examshell import updater
+
+        response = mock.Mock()
+        response.json.return_value = {"info": {"version": "9.9.9"}}
+        with mock.patch.object(updater.requests, "get", return_value=response) as get:
+            self.assertEqual(updater.latest_version(), "9.9.9")
+            self.assertEqual(updater.latest_version(), "9.9.9")
+            self.assertEqual(get.call_count, 1)

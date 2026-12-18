@@ -20,6 +20,19 @@ Requires Python 3.10+.
 pip install examshell-python
 ```
 
+To update later:
+
+```bash
+pip install -U examshell-python        # or: pipx upgrade / uv tool upgrade examshell-python
+```
+
+examshell also checks PyPI at startup (at most every 6 hours) and, when a new
+version is out, offers to update itself: **y** updates and restarts, **n**
+asks again next time, **s** skips that version. It uses the right command for
+pip, pipx or `uv tool` installs and never updates a development checkout.
+Disable the check with `--no-update-check` (or `--offline`, or the
+`EXAMSHELL_NO_UPDATE_CHECK=1` environment variable).
+
 Or install from source:
 
 ```bash
@@ -32,7 +45,8 @@ pip install .
 
 ```bash
 examshell42            # check the exam sites for task updates, then start
-examshell42 --offline  # skip the update check
+examshell42 --offline  # no network: no task or version update checks
+examshell42 --no-update-check  # only skip the version check
 examshell42 --version
 ```
 

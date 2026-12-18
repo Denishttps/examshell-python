@@ -19,6 +19,7 @@ from .models import Task
 from .solutions import get_solution
 from .storage import find_sessions, user_data_dir
 from .task_generator import TaskManager, get_available_ranks, get_tasks
+from . import updater
 from .utils import download_subjects
 
 console = Console()
@@ -60,6 +61,61 @@ def update_rank_files() -> None:
                 f"[yellow]Could not update rank {rank:02d}; "
                 "using local data if available.[/yellow]"
             )
+
+
+def offer_update() -> None:
+    found = updater.available_update()
+    if found is None:
+        return
+    current, latest = found
+    command = updater.upgrade_command(latest)
+    shown = " ".join(
+        "python" if part == sys.executable else part for part in command
+    )
+    console.print(
+        Panel.fit(
+            f"[bold green]A new version is available:[/bold green] "
+            f"{escape(current)} → [bold]{escape(latest)}[/bold]\n"
+            f"[dim]{escape(shown)}[/dim]\n\n"
+            "[bold]Update now[/bold] [dim](y)[/dim]   "
+            "[bold]Later[/bold] [dim](n)[/dim]   "
+            "[bold]Skip this version[/bold] [dim](s)[/dim]",
+            title="[bold]Update[/bold]",
+            border_style="green",
+        )
+    )
+    answer = ask("Your answer", ["y", "n", "s"], "y")
+    if answer == "s":
+        updater.skip_version(latest)
+        return
+    if answer == "n":
+        return
+    ran = updater.run_upgrade(command)
+    now = updater.version_after_upgrade()
+    fallback = updater.fallback_command(command)
+    if now != latest and fallback is not None:
+        console.print(
+            "[yellow]Your package index does not have it yet; "
+            "trying pypi.org directly...[/yellow]"
+        )
+        ran = updater.run_upgrade(fallback)
+        now = updater.version_after_upgrade()
+    if ran and now == latest:
+        console.print(f"[green]Updated to {escape(latest)}. Restarting...[/green]")
+        updater.restart()
+    if now and now != latest and now != current:
+        # e.g. a package mirror that does not have the new release yet
+        console.print(
+            f"[yellow]Version {escape(now)} was installed instead of "
+            f"{escape(latest)}.[/yellow] Restart examshell42 to use it."
+        )
+        raise SystemExit(0)
+    console.print(
+        f"[red]The update to {escape(latest)} failed[/red] "
+        "(your package index may not have it yet). You can run it yourself:\n"
+        f"  {escape(shown)}"
+    )
+    Prompt.ask("[dim]Press Enter to continue[/dim]", default="")
 
 
 # -------------------------------------------------------------------- menus
@@ -816,6 +872,11 @@ def cli(argv: list[str] | None = None) -> None:
         help="do not check the exam sites for task updates",
     )
     parser.add_argument(
+        "--no-update-check",
+        action="store_true",
+        help="do not check PyPI for a newer examshell version",
+    )
+    parser.add_argument(
         "--version", action="version", version=f"%(prog)s {__version__}"
     )
     args = parser.parse_args(argv)
@@ -828,6 +889,8 @@ def cli(argv: list[str] | None = None) -> None:
             pass
 
     try:
+        if not args.offline and not args.no_update_check:
+            offer_update()
         if not args.offline:
             update_rank_files()
         main_loop()
